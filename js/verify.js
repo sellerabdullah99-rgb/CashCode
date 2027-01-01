@@ -1,4 +1,4 @@
-import { supabase, callRpc, adminSignedIn, friendlyError, formatDate, setText } from './supabase.js';
+import { callRpc, friendlyError, formatDate, setText } from './supabase.js';
 
 const statusPanel = document.querySelector('#card-status');
 const statusSymbol = document.querySelector('#status-symbol');
@@ -21,19 +21,16 @@ function setStatus(type, kicker, title, copy) {
 }
 
 function showMember(card) {
-  setText(document.querySelector('#member-name'), card.member_name, 'CashCodes member');
-  setText(document.querySelector('#member-expiry'), formatDate(card.expiry));
-  memberSummary.classList.remove('hidden');
+  if (card.member_name) {
+    setText(document.querySelector('#member-name'), card.member_name);
+    memberSummary.classList.remove('hidden');
+  }
   expirySummary.classList.remove('hidden');
+  setText(document.querySelector('#member-expiry'), formatDate(card.expiry));
 }
 
 async function showBlankCard() {
-  setStatus('inactive', 'MEMBERSHIP INACTIVE', 'Card not active.', 'Ask the CashCodes team to activate this card before it can be used.');
-  if (!supabase) return;
-  const { data } = await supabase.auth.getSession();
-  if (!data.session || !await adminSignedIn()) return;
-  setText(statusTitle, 'Ready to activate.');
-  setText(statusCopy, 'Complete the form below to start this member’s one-year membership.');
+  setStatus('inactive', 'MEMBERSHIP INACTIVE', 'Ready to activate.', 'Cardholder: complete the form below to activate this card yourself.');
   activationForm.classList.remove('hidden');
 }
 

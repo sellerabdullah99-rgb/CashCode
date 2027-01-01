@@ -140,7 +140,7 @@ async function checkCard(code) {
     return;
   }
   try {
-    const card = await callRpc('get_card', { p_code: code });
+    const card = await callRpc('check_shop_card', { p_token: token, p_code: code });
     if (!card.found) throw new Error('Card not found. Check the code and try again.');
     if (card.status === 'inactive') throw new Error('This card is not active yet.');
     if (card.status === 'expired') throw new Error('This membership has expired.');
@@ -152,6 +152,11 @@ async function checkCard(code) {
     redeemButton.classList.remove('hidden');
   } catch (error) {
     showError(shopError, friendlyError(error));
+    if (/sign-in expired/i.test(error.message)) {
+      clearToken();
+      dashboard.classList.add('hidden');
+      loginPanel.classList.remove('hidden');
+    }
   }
 }
 
