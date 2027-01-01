@@ -1,9 +1,12 @@
 import { supabase, callRpc, adminSignedIn, friendlyError, formatDate } from './supabase.js';
+import { CASHCODES_CONFIG } from './config.js';
 
 const loginWrap = document.querySelector('#admin-login-wrap');
 const adminLayout = document.querySelector('#admin-layout');
 const loginForm = document.querySelector('#admin-login-form');
 const loginError = document.querySelector('#admin-login-error');
+const loginErrorDetails = document.querySelector('#admin-login-error-details');
+const loginErrorTechnical = document.querySelector('#admin-login-error-technical');
 const shopForm = document.querySelector('#shop-form');
 const printPanel = document.querySelector('#print-panel');
 let requestDialog;
@@ -15,6 +18,28 @@ function showMessage(element, message) {
 function hideMessage(element) {
   element.textContent = '';
   element.classList.add('hidden');
+}
+function clearLoginError() {
+  hideMessage(loginError);
+  loginErrorDetails.classList.add('hidden');
+  loginErrorTechnical.textContent = '';
+}
+function showLoginFailure(error) {
+  showMessage(loginError, friendlyError(error));
+  const rawMessage = String(error?.message || error || 'Unknown error')
+    .replace(/sb_(?:publishable|secret)_[A-Za-z0-9_-]+/g, '[redacted API key]')
+    .replace(/eyJ[A-Za-z0-9._-]{24,}/g, '[redacted token]');
+  let host = 'Could not parse the Supabase URL in js/config.js';
+  try { host = new URL(CASHCODES_CONFIG.supabaseUrl).host; } catch { /* Keep the safe fallback. */ }
+  const lines = [`Error: ${error?.name || 'Error'}: ${rawMessage}`];
+  if (error?.status) lines.push(`HTTP status: ${error.status}`);
+  if (error?.code) lines.push(`Error code: ${error.code}`);
+  lines.push(`Configured Supabase host: ${host}`);
+  if (/failed to fetch|networkerror|fetch failed/i.test(rawMessage)) {
+    lines.push('Network request did not reach Supabase. Compare this host with Project Settings → API → Project URL. For DNS codes such as ERR_NAME_NOT_RESOLVED, also check the browser Console.');
+  }
+  loginErrorTechnical.textContent = lines.join('\n');
+  loginErrorDetails.classList.remove('hidden');
 }
 function make(tag, className, text) {
   const element = document.createElement(tag);
@@ -234,13 +259,13 @@ async function loadAdmin() {
     await refreshAdmin();
   } catch (error) {
     setAdminVisible(false);
-    showMessage(loginError, friendlyError(error));
+    showLoginFailure(error);
   }
 }
 
 loginForm.addEventListener('submit', async event => {
   event.preventDefault();
-  hideMessage(loginError);
+  clearLoginError();
   const submit = document.querySelector('#admin-login-submit');
   const data = new FormData(loginForm);
   submit.disabled = true;
@@ -253,7 +278,7 @@ loginForm.addEventListener('submit', async event => {
     if (error) throw error;
     await loadAdmin();
   } catch (error) {
-    showMessage(loginError, friendlyError(error));
+    showLoginFailure(error);
   } finally {
     submit.disabled = false;
     submit.textContent = 'Sign in securely →';
