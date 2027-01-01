@@ -25,6 +25,8 @@ export function friendlyError(error) {
   }
   if (/already been activated/i.test(message)) return 'This card has already been activated.';
   if (/already redeemed|already been used/i.test(message)) return 'This member has already redeemed at this shop today.';
+  if (/bill and discount amounts/i.test(message)) return 'Enter valid non-negative bill and discount amounts in PKR.';
+  if (/Shop PIN is incorrect/i.test(message)) return 'Shop PIN is incorrect. Check the six-digit PIN and try again.';
   if (/Shop name or PIN/i.test(message)) return 'Shop name or PIN is incorrect.';
   if (/locked for 15 minutes/i.test(message)) return 'Too many tries. Shop access is locked for 15 minutes.';
   if (/Shop sign-in expired/i.test(message)) return 'Shop sign-in expired. Please sign in again.';

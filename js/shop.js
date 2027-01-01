@@ -6,6 +6,7 @@ const loginForm = document.querySelector('#shop-login-form');
 const loginError = document.querySelector('#shop-login-error');
 const shopError = document.querySelector('#shop-error');
 const resultPanel = document.querySelector('#redemption-member');
+const redeemForm = document.querySelector('#redeem-form');
 const redeemButton = document.querySelector('#redeem-button');
 const redeemMessage = document.querySelector('#redeem-message');
 let token = '';
@@ -115,6 +116,7 @@ document.querySelector('#shop-logout').addEventListener('click', async () => {
   }
   clearToken();
   resultPanel.classList.add('hidden');
+  redeemForm.classList.add('hidden');
   hideError(shopError);
   dashboard.classList.add('hidden');
   loginPanel.classList.remove('hidden');
@@ -132,9 +134,11 @@ function codeFromScan(rawValue) {
 
 async function checkCard(code) {
   hideError(shopError);
+  currentCode = '';
+  redeemForm.reset();
   redeemMessage.classList.add('hidden');
   resultPanel.classList.add('hidden');
-  redeemButton.classList.add('hidden');
+  redeemForm.classList.add('hidden');
   if (!/^[0-9A-F]{16}$/.test(code)) {
     showError(shopError, 'Card not found. Scan again or enter the 16-character card code.');
     return;
@@ -149,7 +153,7 @@ async function checkCard(code) {
     document.querySelector('#result-name').textContent = card.member_name || 'CashCodes member';
     document.querySelector('#result-expiry').textContent = `Valid through ${formatDate(card.expiry)}. Member phone stays private.`;
     resultPanel.classList.remove('hidden');
-    redeemButton.classList.remove('hidden');
+    redeemForm.classList.remove('hidden');
   } catch (error) {
     showError(shopError, friendlyError(error));
     if (/sign-in expired/i.test(error.message)) {
@@ -166,17 +170,29 @@ document.querySelector('#card-code-form').addEventListener('submit', async event
   await checkCard(code);
 });
 
-redeemButton.addEventListener('click', async () => {
+redeemForm.addEventListener('submit', async event => {
+  event.preventDefault();
   if (!currentCode || !token) return;
+  const form = new FormData(redeemForm);
+  const billAmount = Number(form.get('bill_amount'));
+  const discountAmount = Number(form.get('discount_amount'));
   redeemButton.disabled = true;
   redeemButton.textContent = 'Recording visit…';
   redeemMessage.classList.add('hidden');
   try {
-    const result = await callRpc('redeem_card', { p_token: token, p_code: currentCode });
-    redeemMessage.textContent = `${result.message} ${result.offer}`;
+    const result = await callRpc('redeem_card', {
+      p_token: token,
+      p_code: currentCode,
+      p_pin: String(form.get('pin') || ''),
+      p_bill_amount: billAmount,
+      p_discount_amount: discountAmount
+    });
+    redeemMessage.textContent = `${result.message} Receipt #${result.visit_id}. Shop: ${result.shop_name}. Card: ${result.card_number}. Offer: ${result.offer}. Bill: PKR ${result.bill_amount}. Discount: PKR ${result.discount_amount}. Recorded: ${formatDate(result.visit_date)}.`;
     redeemMessage.classList.remove('hidden');
-    redeemButton.classList.add('hidden');
+    redeemForm.classList.add('hidden');
+    redeemForm.reset();
     document.querySelector('#result-status').textContent = 'VISIT RECORDED';
+    currentCode = '';
   } catch (error) {
     showError(shopError, friendlyError(error));
     if (/sign-in expired/i.test(error.message)) {
@@ -186,7 +202,7 @@ redeemButton.addEventListener('click', async () => {
     }
   } finally {
     redeemButton.disabled = false;
-    redeemButton.textContent = 'Redeem shop offer →';
+    redeemButton.textContent = 'Confirm discount →';
   }
 });
 
